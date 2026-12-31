@@ -1187,6 +1187,9 @@ def _token_counts_from_raw_anthropic_usage_with_cache_read_or_write(
 
     yield LLM_TOKEN_COUNT_PROMPT, prompt_tokens
     yield LLM_TOKEN_COUNT_COMPLETION, completion_tokens
+    # Prompt tokens are already inclusive of cache read/write tokens, so the
+    # total is prompt + completion without adding the cache detail again.
+    yield LLM_TOKEN_COUNT_TOTAL, prompt_tokens + completion_tokens
 
     if cache_creation_input_tokens:
         yield LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE, cache_creation_input_tokens

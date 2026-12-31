@@ -633,7 +633,7 @@ def test_anthropic_token_counts(
             return_value=Response(status_code=200, json=response_json)
         )
     model = langchain_anthropic.ChatAnthropic(model="claude-3-5-sonnet-20240620")
-    model.invoke("Who won the World Cup in 2022? Answer in one word.")
+    message = model.invoke("Who won the World Cup in 2022? Answer in one word.")
     spans = in_memory_span_exporter.get_finished_spans()
     assert len(spans) == 1
     span = spans[0]
@@ -641,6 +641,11 @@ def test_anthropic_token_counts(
     assert llm_attributes.pop(OPENINFERENCE_SPAN_KIND, None) == LLM.value
     assert llm_attributes.pop(LLM_TOKEN_COUNT_PROMPT, None) == 33
     assert llm_attributes.pop(LLM_TOKEN_COUNT_COMPLETION, None) == 5
+    # Prompt is already inclusive of cache tokens (22 + 2 + 9), so the total
+    # is 33 + 5 and matches the usage_metadata LangChain reports.
+    assert message.usage_metadata is not None
+    assert llm_attributes.pop(LLM_TOKEN_COUNT_TOTAL, None) == 38
+    assert message.usage_metadata["total_tokens"] == 38
     assert llm_attributes.pop(LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE) == 2
     assert llm_attributes.pop(LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ) == 9
 
