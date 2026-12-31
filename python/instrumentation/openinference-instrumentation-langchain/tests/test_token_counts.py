@@ -4,9 +4,9 @@ import pytest
 
 from openinference.instrumentation.langchain._tracer import (
     _is_lc_usage_metadata,
-    _is_raw_anthropic_usage_with_cache_read_or_write,
+    _is_raw_anthropic_usage,
     _token_counts_from_lc_usage_metadata,
-    _token_counts_from_raw_anthropic_usage_with_cache_read_or_write,
+    _token_counts_from_raw_anthropic_usage,
 )
 from openinference.semconv.trace import SpanAttributes
 
@@ -260,9 +260,42 @@ def test_token_counts_from_lc_usage_metadata(
         ),
         pytest.param(
             {"input_tokens": 10, "output_tokens": 20},
+            {
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT: 10,
+                SpanAttributes.LLM_TOKEN_COUNT_COMPLETION: 20,
+                SpanAttributes.LLM_TOKEN_COUNT_TOTAL: 30,
+            },
+            True,
+            id="no_cache_fields",
+        ),
+        pytest.param(
+            {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "cache_creation_input_tokens": None,
+                "cache_read_input_tokens": None,
+            },
+            {
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT: 10,
+                SpanAttributes.LLM_TOKEN_COUNT_COMPLETION: 20,
+                SpanAttributes.LLM_TOKEN_COUNT_TOTAL: 30,
+            },
+            True,
+            id="null_cache_fields",
+        ),
+        pytest.param(
+            # LangChain usage_metadata carries a total and is handled by
+            # _token_counts_from_lc_usage_metadata, not as raw Anthropic usage.
+            {"input_tokens": 10, "output_tokens": 20, "total_tokens": 30},
             {},
             False,
-            id="no_cache",
+            id="lc_usage_metadata",
+        ),
+        pytest.param(
+            {"input_tokens": 10, "output_tokens": 20, "cache_read_input_tokens": "5"},
+            {},
+            False,
+            id="wrong_cache_type",
         ),
         pytest.param(
             {"input_tokens": "10", "output_tokens": 20, "cache_read_input_tokens": 5},
@@ -281,8 +314,8 @@ def test_token_counts_from_lc_usage_metadata(
 def test_token_counts_from_raw_anthropic_usage(
     usage: dict[str, Any], expected: dict[str, int], is_valid: bool
 ) -> None:
-    """Test Anthropic usage with cache."""
-    assert _is_raw_anthropic_usage_with_cache_read_or_write(usage) == is_valid
-    if _is_raw_anthropic_usage_with_cache_read_or_write(usage):
-        result = dict(_token_counts_from_raw_anthropic_usage_with_cache_read_or_write(usage))
+    """Test raw Anthropic usage, with and without cache fields."""
+    assert _is_raw_anthropic_usage(usage) == is_valid
+    if _is_raw_anthropic_usage(usage):
+        result = dict(_token_counts_from_raw_anthropic_usage(usage))
         assert result == expected

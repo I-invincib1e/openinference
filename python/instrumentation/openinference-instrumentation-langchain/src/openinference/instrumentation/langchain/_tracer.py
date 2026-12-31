@@ -1142,34 +1142,41 @@ def _model_name(
             return
 
 
-class _RawAnthropicUsageWithCacheReadOrWrite(TypedDict):
+class _RawAnthropicUsage(TypedDict):
     # https://github.com/anthropics/anthropic-sdk-python/blob/2e2f663104c8926434088828c08fbdf202d6d6fd/src/anthropic/types/usage.py#L13
     input_tokens: int
     output_tokens: int
-    cache_read_input_tokens: NotRequired[int]
-    cache_creation_input_tokens: NotRequired[int]
+    cache_read_input_tokens: NotRequired[Optional[int]]
+    cache_creation_input_tokens: NotRequired[Optional[int]]
 
 
-def _is_raw_anthropic_usage_with_cache_read_or_write(
+def _is_raw_anthropic_usage(
     obj: Mapping[str, Any],
-) -> TypeGuard[_RawAnthropicUsageWithCacheReadOrWrite]:
+) -> TypeGuard[_RawAnthropicUsage]:
+    # Raw Anthropic usage carries no total (unlike LangChain usage_metadata,
+    # which is handled separately above), and its cache fields may be absent
+    # or null when prompt caching is not in play.
     return (
         "input_tokens" in obj
         and "output_tokens" in obj
+        and "total_tokens" not in obj
         and isinstance(obj["input_tokens"], int)
         and isinstance(obj["output_tokens"], int)
         and (
-            ("cache_read_input_tokens" in obj and isinstance(obj["cache_read_input_tokens"], int))
-            or (
-                "cache_creation_input_tokens" in obj
-                and isinstance(obj["cache_creation_input_tokens"], int)
-            )
+            "cache_read_input_tokens" not in obj
+            or obj["cache_read_input_tokens"] is None
+            or isinstance(obj["cache_read_input_tokens"], int)
+        )
+        and (
+            "cache_creation_input_tokens" not in obj
+            or obj["cache_creation_input_tokens"] is None
+            or isinstance(obj["cache_creation_input_tokens"], int)
         )
     )
 
 
-def _token_counts_from_raw_anthropic_usage_with_cache_read_or_write(
-    obj: _RawAnthropicUsageWithCacheReadOrWrite,
+def _token_counts_from_raw_anthropic_usage(
+    obj: _RawAnthropicUsage,
 ) -> Iterator[Tuple[str, int]]:
     input_tokens = obj["input_tokens"]
     output_tokens = obj["output_tokens"]
@@ -1177,10 +1184,10 @@ def _token_counts_from_raw_anthropic_usage_with_cache_read_or_write(
     cache_creation_input_tokens = 0
     cache_read_input_tokens = 0
 
-    if "cache_creation_input_tokens" in obj:
-        cache_creation_input_tokens = obj["cache_creation_input_tokens"]
-    if "cache_read_input_tokens" in obj:
-        cache_read_input_tokens = obj["cache_read_input_tokens"]
+    if isinstance(obj.get("cache_creation_input_tokens"), int):
+        cache_creation_input_tokens = obj["cache_creation_input_tokens"] or 0
+    if isinstance(obj.get("cache_read_input_tokens"), int):
+        cache_read_input_tokens = obj["cache_read_input_tokens"] or 0
 
     prompt_tokens = input_tokens + cache_creation_input_tokens + cache_read_input_tokens
     completion_tokens = output_tokens
@@ -1330,8 +1337,8 @@ def _token_counts(outputs: Optional[Mapping[str, Any]]) -> Iterator[Tuple[str, i
     if _is_lc_usage_metadata(token_usage):
         yield from _token_counts_from_lc_usage_metadata(token_usage)
 
-    if _is_raw_anthropic_usage_with_cache_read_or_write(token_usage):
-        yield from _token_counts_from_raw_anthropic_usage_with_cache_read_or_write(token_usage)
+    if _is_raw_anthropic_usage(token_usage):
+        yield from _token_counts_from_raw_anthropic_usage(token_usage)
 
 
 def _get_first_generation(outputs: Optional[Mapping[str, Any]]) -> Any:
