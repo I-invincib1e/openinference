@@ -1153,13 +1153,15 @@ class _RawAnthropicUsage(TypedDict):
 def _is_raw_anthropic_usage(
     obj: Mapping[str, Any],
 ) -> TypeGuard[_RawAnthropicUsage]:
-    # Raw Anthropic usage carries no total (unlike LangChain usage_metadata,
-    # which is handled separately above), and its cache fields may be absent
-    # or null when prompt caching is not in play.
+    # Raw Anthropic usage carries no total or token details (unlike LangChain
+    # usage_metadata, which is handled separately above), and its cache
+    # fields may be absent or null when prompt caching is not in play.
     return (
         "input_tokens" in obj
         and "output_tokens" in obj
         and "total_tokens" not in obj
+        and "input_token_details" not in obj
+        and "output_token_details" not in obj
         and isinstance(obj["input_tokens"], int)
         and isinstance(obj["output_tokens"], int)
         and (

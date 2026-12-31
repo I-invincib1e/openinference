@@ -292,6 +292,19 @@ def test_token_counts_from_lc_usage_metadata(
             id="lc_usage_metadata",
         ),
         pytest.param(
+            # Token details without a total are still LangChain-shaped usage,
+            # not raw Anthropic usage; treating them as raw would undercount
+            # cached prompt tokens and drop the cache detail.
+            {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "input_token_details": {"cache_read": 30, "cache_creation": 20},
+            },
+            {},
+            False,
+            id="input_token_details_without_total",
+        ),
+        pytest.param(
             {"input_tokens": 10, "output_tokens": 20, "cache_read_input_tokens": "5"},
             {},
             False,
